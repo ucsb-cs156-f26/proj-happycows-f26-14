@@ -1,4 +1,10 @@
-
+{% comment %}
+  The index page of every project repository's GitHub Pages site.  This is the
+  only copy: workflows 01 and 04 of ucsb-cs156/workflows publish this folder
+  (docs-index) to the gh-pages branch of the repository that calls them, so a
+  change here reaches every site the next time workflow 01 runs there.
+  125-test-docs-index-page.yml renders the page and checks its tables.
+{% endcomment %}
 <!-- markdownlint-disable MD033 MD041 -->
 <!-- disabling MD033 allows inline html -->
 <!-- disabling MD041 allows starting with something other than an H1 -->
@@ -6,6 +12,7 @@
 <style>
 table, th, td {
   border: 1px solid black;
+  text-align: center;
   padding: 2px;
   border-collapse: collapse;
 }
@@ -13,7 +20,7 @@ tbody tr:nth-child(even) {background-color: #f2f2f2;}
 </style>
 
 * Source Repo: <https://github.com/{{site.repo}}>
-  * gh-pages: <https://github.com/{{site.repo}}/tree/gh-pages>
+  * gh-pages branch: <https://github.com/{{site.repo}}/tree/gh-pages>
 * Github Actions: <https://github.com/{{site.repo}}/actions>
 
 ## Documentation
@@ -63,6 +70,26 @@ tbody tr:nth-child(even) {background-color: #f2f2f2;}
 
 ## Open Pull Requests
 
+{% comment %}
+  Which reports are actually published?  site.static_files lists every file on
+  the gh-pages branch, and GitHub Pages rebuilds this page on every push to it,
+  so this is always in step with what is there.  We collect the entry pages of
+  the reports once; each table cell (see _includes/report-cell.html) then does
+  a cheap substring test.  Every path is enclosed in "|" so that a test cannot
+  match part of a longer path.
+{% endcomment %}
+{% assign index_pages = site.static_files | where: "name", "index.html" | map: "path" | join: "|" %}
+{% assign mutation_pages = site.static_files | where: "name", "mutation.html" | map: "path" | join: "|" %}
+{% assign build_pages = site.static_files | where: "name", "build.html" | map: "path" | join: "|" %}
+{% assign published_reports = "|" | append: index_pages | append: "|" | append: mutation_pages | append: "|" | append: build_pages | append: "|" %}
+
+In these tables, a hyphen (**-**) means that the pull request does not touch that
+part of the code, so no new report was generated for it; the report for the main
+branch, in the tables above, still applies. **N/A** (not available) means that a
+report is expected but has not been published: the workflow may still be running,
+or it may have failed. (For the Storybook links it can also mean that no story is
+affected by the pull request.) Hovering over such a cell shows the same explanation.
+
 ### Documentation for PRs
 
 <table>
@@ -87,9 +114,9 @@ tbody tr:nth-child(even) {background-color: #f2f2f2;}
 <td><a href="{{pr.url}}">PR {{pr.number}}</a></td>
 <td>{{pr.headRefName}}</td>
 <td>{{pr.author.login}}</td>
-<td><a href="prs/{{pr.number}}/javadoc">javadoc</a></td>
-<td><a href="prs/{{pr.number}}/chromatic">chromatic sb</a></td>
-<td><a href="prs/{{pr.number}}/chromatic/build.html">build info</a></td>
+{% include report-cell.html pr=pr file="javadoc/index.html" href="javadoc" label="javadoc" part="backend" touched=pr.backend %}
+{% include report-cell.html pr=pr file="chromatic/index.html" href="chromatic" label="chromatic sb" part="frontend" touched=pr.frontend %}
+{% include report-cell.html pr=pr file="chromatic/build.html" href="chromatic/build.html" label="build info" part="frontend" touched=pr.frontend %}
 </tr>
 {% endfor %}
 </tbody>
@@ -121,11 +148,11 @@ tbody tr:nth-child(even) {background-color: #f2f2f2;}
 <td><a href="{{pr.url}}">PR {{pr.number}}</a></td>
 <td>{{pr.headRefName}}</td>
 <td>{{pr.author.login}}</td>
-<td><a href="prs/{{pr.number}}/jacoco">jacoco</a></td>
-<td><a href="prs/{{pr.number}}/pitest">pitest</a></td>
-<td><a href="prs/{{pr.number}}/coverage">coverage</a></td>
-<td><a href="prs/{{pr.number}}/stryker/mutation.html">stryker</a></td>
-<td><a href="prs/{{pr.number}}/storybook-coverage">Storybook Coverage</a></td>
+{% include report-cell.html pr=pr file="jacoco/index.html" href="jacoco" label="jacoco" part="backend" touched=pr.backend %}
+{% include report-cell.html pr=pr file="pitest/index.html" href="pitest" label="pitest" part="backend" touched=pr.backend %}
+{% include report-cell.html pr=pr file="coverage/index.html" href="coverage" label="coverage" part="frontend" touched=pr.frontend %}
+{% include report-cell.html pr=pr file="stryker/mutation.html" href="stryker/mutation.html" label="stryker" part="frontend source code (frontend/src)" touched=pr.frontendSrc %}
+{% include report-cell.html pr=pr file="storybook-coverage/index.html" href="storybook-coverage" label="Storybook Coverage" part="frontend source code (frontend/src)" touched=pr.frontendSrc %}
 </tr>
 {% endfor %}
 </tbody>
@@ -133,12 +160,9 @@ tbody tr:nth-child(even) {background-color: #f2f2f2;}
 
 ## Notes
 
-If links in the PR tables don't work, note the following:
-
-* Backend links may not be updated for PRs that do not touch the backend code.
-* Frontend links may not be updated for PRs that do not touch the frontend code.
-* If a link doesn't work when you expect that it should, check that the appropriate [Github Actions](https://github.com/{{site.repo}}/actions) workflow completed successfully.
-* You can also check the contents of the [gh-pages branch of this repo](https://github.com/{{site.repo}}/tree/gh-pages) to see if they were updated with the appropriate directory.
+* If a cell in the PR tables says "N/A" when you expect a report, check that the appropriate [Github Actions](https://github.com/{{site.repo}}/actions) workflow completed successfully.
+* You can also check the contents of the [gh-pages branch of this repo](https://github.com/{{site.repo}}/tree/gh-pages) to see whether it has the appropriate directory.
+* A report that is linked for a PR may come from an earlier commit of that PR, if later commits did not touch that part of the code.
 * Note that the pitest runs that are triggered by PRs and by workflow 2 compute
   incremental pitest results based on stored history.  It is rare, but this may
   occasionally be different from the results when doing a full pitest run from
